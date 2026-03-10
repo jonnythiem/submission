@@ -121,7 +121,8 @@ def exact_inversion(
             scheduler=scheduler,
             torch_dtype=torch.float32,
         )
-    pipe = pipe.to(device)
+    #Experimentally disable to see if this causes trouble. pipe should be on device already.
+    #pipe = pipe.to(device)
 
     # prompt to text embeddings
     text_embeddings_tuple = pipe.encode_prompt(

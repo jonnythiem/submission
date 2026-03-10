@@ -191,6 +191,7 @@ class GsOptimisedProvider(GsReferernceProvider):
                                     best_match = i
                                     best_acc = bit_acc
                                     if best_acc > self.bit_accuracy_threshold:
+                                        print("will stop iterating nonces at ",i)
                                         break
                         if best_acc > self.bit_accuracy_threshold:
                             perfect_match = best_match    

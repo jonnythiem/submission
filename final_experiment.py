@@ -14,6 +14,7 @@ from utils.wm.gs_official_provider import parser as gs_ref_parser
 from utils.wm.gs_optimised_provider import parser as gs_opt_parser
 from utils.wm.prc_provider import parser as prc_parser
 from utils.wm.gs_chroma_provider import parser as gs_chroma_parser
+from utils.wm.t2s_provider import parser as t2s_parser
 from utils.wm.messages_long import MESSAGES as messages_long
 from utils.prompt_utils import get_huggingface_list
 # Here import your new parser  <---------------------------------------------------------------------------------------------- HERE
@@ -38,7 +39,7 @@ set_random_seed(1337)
 # args
 parser = argparse.ArgumentParser(description="create and noiseless", parents=[gs_ref_parser, gs_opt_parser,gs_chroma_parser,prc_parser]) 
 # wm_type
-parser.add_argument("--wm_type", type=str, default="GSreference", choices=["GSreference","PRC","GSoptimised","GSchroma","GSppReference"])  # add your new wm_type here 
+parser.add_argument("--wm_type", type=str, default="GSreference", choices=["GSreference","PRC","GSoptimised","GSchroma","GSppReference","T2S","T2SU","T2SUChroma","T2SUDB","T2SUrandcheck"])  # add your new wm_type here 
 
 # experiments settings
 parser.add_argument("--batch_size", type=int, default=1,help="1 is recommended for verification experiments. Others are untested.")
@@ -94,7 +95,7 @@ if args.experiment == "batch_create":
     folder_path = args.filepath_imgs+method
     os.makedirs(folder_path, exist_ok=True)
     folder_path = folder_path+"/"
-    if method in ["PRC","GSppReference"]: #create key and store it
+    if method in ["PRC","GSppReference","T2S"]: #create key and store it
         prc = WmProviders[method].value(latent_shape=(BATCH_SIZE, 4, 64, 64),
                                                 **vars(args),
                                                 offset=0)
@@ -132,17 +133,21 @@ if args.experiment == "batch_create":
     exit(0)
 
 
-if args.experiment == "top":
+def setup_folderpath():
     timestamp = datetime.now().strftime("%y%m%d_%H%M%S")
 
-
-    if args.wm_type =="PRC":
-        folder_path = args.filepath_imgs+"PRC/"
-    elif args.wm_type =="GSppReference":
-        folder_path= args.filepath_imgs+"GSppReference/"
+    if args.wm_type in ["PRC","GSppReference","T2S"]:
+        folder_path = args.filepath_imgs+args.wm_type+"/"
+    elif "T2SU" in args.wm_type:
+        folder_path = args.filepath_imgs+"T2SU"+"/"
     else:
         folder_path= args.filepath_imgs+"GSreference/"
-    
+
+    return timestamp,folder_path
+
+
+if args.experiment == "top":
+    timestamp,folder_path = setup_folderpath()
 
 
     for i in range(args.amount):
@@ -189,7 +194,7 @@ if args.experiment == "top":
 
         filenameresults = args.filepath+args.experiment+wm_provider.get_wm_type()+str(timestamp)
 
-
+    #    log_to_file(filepath=args.filepath+args.experiment+"debug",log_list=accuracy_results.values())
         log_to_file(filepath=filenameresults,log_list=[wm_provider.get_wm_type(),
                                               bit_accuracy,
                                               time_inversion,
@@ -197,19 +202,13 @@ if args.experiment == "top":
 
 
 elif args.experiment == "random":
-    timestamp = datetime.now().strftime("%y%m%d_%H%M%S")
-
-
-    if args.wm_type =="PRC":
-        folder_path = args.filepath_imgs+"PRC/"
-    elif args.wm_type =="GSppReference":
-        folder_path= args.filepath_imgs+"GSppReference/"
-    else:
-        folder_path= args.filepath_imgs+"GSreference/"
-    
+    timestamp,folder_path = setup_folderpath()
+ 
 
 
     for i in range(0,args.amount,args.step_size):
+        log_to_out(args.verbose,[args.wm_type,i,args.amount])
+
         #choose as amount is total number of images availabe (or where to stop), step size is the step size.
         #we ran amount=10000, step_size = 10. this experiment uses batch_size = 1.
 
@@ -260,7 +259,8 @@ elif args.experiment == "random":
                                               time_verification])
               
 elif args.experiment == "misses":
-    timestamp = datetime.now().strftime("%y%m%d_%H%M%S")
+    timestamp,folder_path = setup_folderpath()
+    HARDCODED_PLAIN_IMAGES_PATH = "./images/sd21vanilla/"
 
     #compute how many times to repeat because batch_size is smaller that number of what to do
     repeats = args.amount // args.batch_size
@@ -269,6 +269,7 @@ elif args.experiment == "misses":
                 "timings_inversion":list(),
                 "timings_verification": list(),
                 "amount":args.amount}   
+   
     for rep in range(repeats):
         log_to_out(args.verbose,[rep,repeats])
         offset =int(rep*args.batch_size)
@@ -276,13 +277,17 @@ elif args.experiment == "misses":
         #generate normal random latents
         latents = torch.randn(size=(args.batch_size, 4, 64, 64))
         #try
-        results_generation = pipe_provider.generate(prompts=prompts[offset:offset+args.batch_size],
-                                            num_inference_steps=args.num_inference_steps,
-                                            guidance_scale=args.guidance_scale,
-                                            latents=latents,)
-        generated_images_PIL = results_generation["images_PIL"]  # list of PIL images
+        # results_generation = pipe_provider.generate(prompts=prompts[offset:offset+args.batch_size],
+        #                                     num_inference_steps=args.num_inference_steps,
+        #                                     guidance_scale=args.guidance_scale,
+        #                                     latents=latents,)
+        # generated_images_PIL = results_generation["images_PIL"]  # list of PIL images
+
+        #load pregen images without watermark
+        img = Image.open(HARDCODED_PLAIN_IMAGES_PATH+str(rep+1)+".png")
 
         wm_provider = WmProviders[args.wm_type].value(latent_shape=(args.batch_size, 4, 64, 64),
+                                                    filepath_keys=folder_path+"keys.pkl",
                                                     **vars(args),
                                                     )
 
@@ -298,7 +303,7 @@ elif args.experiment == "misses":
             end = time.perf_counter()
         else:
             start = time.perf_counter()
-            results_inversion = pipe_provider.invert_images(images=generated_images_PIL, num_inference_steps=args.num_inversion_steps)
+            results_inversion = pipe_provider.invert_images(images=img, num_inference_steps=args.num_inversion_steps)
             zT_retrieved = results_inversion["zT_torch"]
             end = time.perf_counter()
 
@@ -306,7 +311,7 @@ elif args.experiment == "misses":
         # ------------------->>>> verify <<<<-------------------
         start = time.perf_counter()
         # watermark test
-        accuracy_results = wm_provider.get_accuracies(zT_retrieved,images=generated_images_PIL)
+        accuracy_results = wm_provider.get_accuracies(zT_retrieved,images=[img])
         end = time.perf_counter()
 
         time_verification = end-start

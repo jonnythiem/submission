@@ -70,14 +70,14 @@ class GsChromaProvider(GsReferernceProvider):
         self.collection = self.client.get_or_create_collection(name=collection_name)
         #print("number of items in collection",len(self.collection.get()["ids"]))
         self.extractor = AutoFeatureExtractor.from_pretrained(dino_model)
-        self.model = AutoModel.from_pretrained(dino_model)
+        self.model = AutoModel.from_pretrained(dino_model).to(self.device)
         self.model.eval()
 
     def get_wm_type(self) -> str:
         return "GSChroma"
     
     def __extract_dino_features(self,image:Image):
-        inputs = self.extractor(images=image, return_tensors="pt")
+        inputs = self.extractor(images=image, return_tensors="pt").to(self.device)
         with torch.no_grad():
             outputs = self.model(**inputs)
             features = outputs.last_hidden_state[:, 0]  # CLS token

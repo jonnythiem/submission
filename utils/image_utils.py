@@ -26,6 +26,7 @@ import numpy as np
 
 import torchvision.models as models
 import torchvision.transforms as transforms
+from torchvision.transforms import functional as TF, InterpolationMode
 from PIL import Image
 
 
@@ -81,11 +82,9 @@ def distort_images(images: typing.Union[Image.Image, typing.List[Image.Image]],
     distorted_images = []
     for img in images:
 
-        # from TR repo
         if r_degree is not None:
-            print(r_degree)
-            img = transforms.RandomRotation((r_degree, r_degree))(img)
-    
+            img = transforms.functional.affine(img, angle=r_degree, translate=[0,0], scale=1.0, shear=[0.0,0.0], interpolation=InterpolationMode.BILINEAR)
+
         # WAVES repo
         if jpeg_ratio is not None:
             buffered = BytesIO()

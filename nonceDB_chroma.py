@@ -62,13 +62,13 @@ dino_model = args.dino_model
 ###setup dino stuff
 # 1. Load pretrained DINO model (ViT-S/16)
 extractor = AutoFeatureExtractor.from_pretrained(dino_model)
-model = AutoModel.from_pretrained(dino_model)
+model = AutoModel.from_pretrained(dino_model).to(DEVICE)
 model.eval()
 
 # 2. Define a feature extractor
 def extract_dino_features(image_path):
     image = Image.open(image_path).convert("RGB")
-    inputs = extractor(images=image, return_tensors="pt")
+    inputs = extractor(images=image, return_tensors="pt").to(DEVICE)
     with torch.no_grad():
         outputs = model(**inputs)
         features = outputs.last_hidden_state[:, 0]  # CLS token
@@ -90,17 +90,26 @@ existing_ids = set(collection.get()["ids"])
 for idx, filename in tqdm.tqdm(enumerate(image_files)):
     img_id = f"img-{filename}"
     idx = int(filename.split(".")[0])
-    if img_id in existing_ids:
-        continue  # Skip if already in DB
+    # today: update instead of ignore
+    #if img_id in existing_ids:
+    #    continue  # Skip if already in DB
     path = os.path.join(args.image_folder, filename)
     vec = extract_dino_features(path)
     #prepare metadata
     nonce = NONCES[idx].hex()
     message = MESSAGES_LONG[idx].hex()
-    collection.add(
-        documents=[filename],
-        embeddings=[vec.tolist()],
-        ids=[img_id],
-        metadatas=[{"nonce":nonce,"message":message}]
-    )
+    if img_id in existing_ids:
+        collection.update(
+            documents=[filename],
+            embeddings=[vec.tolist()],
+            ids=[img_id],
+            metadatas=[{"nonce":nonce,"message":message}]
+        )
+    else:
+        collection.add(
+            documents=[filename],
+            embeddings=[vec.tolist()],
+            ids=[img_id],
+            metadatas=[{"nonce":nonce,"message":message}]
+        )
 

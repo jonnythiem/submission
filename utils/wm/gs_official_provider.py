@@ -17,6 +17,7 @@ parser = argparse.ArgumentParser(add_help=False)
 parser.add_argument('--num_replications', default=64, type=int, help="The number of replications of the message bits to get barcode image")
 parser.add_argument('--message_width_in_bytes', default=32, type=int, help="Message width in bytes")
 parser.add_argument("--offset_debug",type=int,default= None,help="how many nonces shall we consider for checking? Only serves for debugging.")
+parser.add_argument("--large",default=False,action=argparse.BooleanOptionalAction, help="assume the large nonce/user database. Primarily randCheck")
 
 
 class GsReferernceProvider(WmProvider):
@@ -34,6 +35,7 @@ class GsReferernceProvider(WmProvider):
                  message: typing.Optional[str] = None,
                  key: str = None,
                  nonce: str = None,
+                 large = False,
                  **kwargs):
         """
         This provider uses a fixed list of keys, messages, and nonces for the watermarking process to eliminate every possibliy of false negatives due to wrong seeds.
@@ -65,20 +67,27 @@ class GsReferernceProvider(WmProvider):
         self.num_replications = num_replications
         self.offset = offset  # amount of message, keys, nonces used is decided by batch_size starting from offset
         self.offset_debug = offset_debug
+        self.is_large_deployment = large
 
         self.latentLength = self.message_width_in_bits * self.num_replications
         # use a predefined list of crypto params
         if message is None:
-            from .messages_short import MESSAGES as MESSAGES_SHORT
-            from .messages_long import MESSAGES as MESSAGES_LONG
+            if large:
+                from .messages_short import MESSAGES as MESSAGES_SHORT
+                from .messages_large import MESSAGES as MESSAGES_LONG
+                from .nonces_large import NONCES
+            else:
+                from .messages_short import MESSAGES as MESSAGES_SHORT
+                from .messages_long import MESSAGES as MESSAGES_LONG
+                from .nonces_2 import NONCES
 
             #MESSAGES = [m[:self.message_width_in_bytes] for m in MESSAGES]  # trim to message_width_in_bytes to fit our required message length
             from .keys_2 import KEYS
-            from .nonces_2 import NONCES
             self.messages_long = MESSAGES_LONG
             self.messages_short = MESSAGES_SHORT
             self.key = KEYS[0]
             self.nonces = NONCES
+            print("the setting is large: ",large," len(nonce) is ",len(self.nonces))
 
         #else, enter wierd deployment modes. provide nonce, message and keys as arrays of length batch_size
         else:

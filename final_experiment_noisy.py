@@ -83,10 +83,12 @@ else: #null text inverison as usual
                                              device=DEVICE,
                                              eager_loading=True,
                                              disable_tqdm=True)
-if args.wm_type =="PRC":
+if args.wm_type ==["PRC"]:
     folder_path = args.filepath_imgs+"PRC/"
-elif args.wm_type =="GSppReference":
+elif args.wm_type ==["GSppReference"]:
     folder_path= args.filepath_imgs+"GSppReference/"
+elif all( [("T2SU" in elem) for elem in args.wm_type]):
+    folder_path= args.filepath_imgs+"T2SU/"
 else:
     folder_path= args.filepath_imgs+"GSreference/"
 

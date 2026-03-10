@@ -1,0 +1,16 @@
+{
+  "fid_score": [
+    85.46074573578369,
+    84.9335275898905,
+    83.41933807327615,
+    84.54437053036673,
+    83.87426654510557
+  ],
+  "real_path": "./images/sd21vanilla2",
+  "generated_path": "./images/GSreference/",
+  "num_generated_images": 10000,
+  "mode": "clean",
+  "model_name": "inception_v3",
+  "batch_size": 512,
+  "refsize": 256
+}

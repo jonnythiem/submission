@@ -82,6 +82,7 @@ class InversableStableDiffusionPipeline(StableDiffusionPipeline):
 
     def decode_image_for_gradient_float(self, latents: torch.FloatTensor, **kwargs):
         scaled_latents = 1 / 0.18215 * latents
+        #marker
         vae = copy.deepcopy(self.vae).float()
         image = [
             vae.decode(scaled_latents[i : i + 1]).sample for i in range(len(latents))
